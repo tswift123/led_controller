@@ -471,6 +471,11 @@ async def main():
                 set_ctrl_type_char = await led_service.characteristic(SET_CTRL_TYPE_CHAR_UUID)
                 box_id_char = await led_service.characteristic(BOX_ID_CHAR_UUID)
                 set_controller_name_char = await set_ctrl_type_char.descriptor(SET_CONTROLLER_NAME_CHAR_UUID)
+                
+                print("SetCtrlType: ", set_ctrl_type_char)
+                print("ControllerName: ", set_controller_name_char)
+                print("BoxID: ", box_id_char)
+                
             except asyncio.TimeoutError:
                 print("Timeout discovering services/characteristics")
                 await asyncio.sleep_ms(5000)

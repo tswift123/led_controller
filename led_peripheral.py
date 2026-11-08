@@ -79,7 +79,16 @@ readID_char = (CHAR_UUIDS[7], _FLAG_READ)
 #--- The service is a tuple of the form (service_uuid, (char1, char2, ...)) 
 #--- where each char is a tuple of the form (char_uuid, flags).  
 #--- The service is then registered with the BLE stack.
-charSet = (config_char, set_led_char, setBright_char, allOff_char, sceneSelect_char, sceneSave_char, ctrlType_char, readID_char)
+charSet = (config_char,
+           set_led_char,
+           readID_char,
+           allOff_char,
+           sceneSelect_char,
+           sceneSave_char,
+           ctrlType_char,
+           setBright_char,
+           )
+
 service2 = (SERVICE_UUID, charSet)
 SERVICES = (service2,)
 
@@ -93,16 +102,21 @@ class LEDPeripheral:
         self._ble.active(True)
         self._ble.irq(self._irq)
         ((self._handle_config, 
-          self._handle_setLED, 
-          self._handle_setBright, 
+          self._handle_setLED,
+          self._handle_readID,
           self._handle_allOff, 
           self._handle_sceneSelect, 
           self._handle_sceneSave,
           self._handle_setCtrlType,
           self._handle_controllerName,
-          self._handle_readID),) = self._ble.gatts_register_services(SERVICES)
+          self._handle_setBright, 
+          ),) = self._ble.gatts_register_services(SERVICES)
         self._connections = set()
 #        self._config_callback = None
+#        print("setCtrlType: ", self._handle_setCtrlType)
+#        print("controllerName: ", self._handle_controllerName)
+#        print("readID: ", self._handle_readID)
+        
         self._setLED_callback = None
         self._setBright_callback = None
         self._allOff_callback = None
@@ -179,6 +193,7 @@ class LEDPeripheral:
                     #--- Only need one write to the characteristic because it will
                     #--- stay there for future reads until it is overwritten.  
                     #--- The write was done by set_local_ID so we just pass here.
+                    print("Reading ID event")
                     pass
                 else:
                     #--- A read was done before the local ID was set
@@ -256,6 +271,7 @@ class LEDPeripheral:
     def set_local_ID(self, idStr):
         self._local_ID_string_data = idStr
         self._ble.gatts_write(self._handle_readID, self._local_ID_string_data.encode('utf-8'))
+        print("Local ID set: ", idStr)
             
 
     #--------------------------------------------------------------
