@@ -1,26 +1,32 @@
 # Json messages:
 > [!NOTE]: All json messages below show all values being text or chars.  This
 is how the actual message will appear on the receiving end. Integers are 
-automatically converted to text by the encoding process.\
+automatically converted to text by the encoding process. However, they may 
+need the additional quotes for both sides to correctly handle the data.\
 \
 ### Service and Characteristics\
 * **BoonService** = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c50")\
 * **ReadConfig**  = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c51")   # _FLAG_READ | _FLAG_NOTIFY\
-* **LEDSet**      = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c52")   # _FLAG_WRITE_NO_RESPONSE\
-* **BrightSet**   = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c53")   # _FLAG_WRITE_NO_RESPONSE\
-* **AllOff**      = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c54")   # _FLAG_WRITE_NO_RESPONSE\
-* **SceneSelect** = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c55")   # _FLAG_WRITE_NO_RESPONSE\
-* **SceneSave**   = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c56")   # _FLAG_WRITE_NO_RESPONSE\
-* **CtrlTypeSet** = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c57")   # _FLAG_WRITE_NO_RESPONSE\
-* **ReadID**      = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c58")   # _FLAG_READ\
-* **ControllerName** = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c59")   # _FLAG_WRITE_NO_RESPONSE\
+* **LEDOps**      = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c52")   # _FLAG_WRITE_NO_RESPONSE\
+* **SceneOps**    = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c53")   # _FLAG_WRITE_NO_RESPONSE\
+* **CtrlTypeSet** = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c54")   # _FLAG_WRITE_NO_RESPONSE\
+* **ReadID**      = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c55")   # _FLAG_READ\
+* **ControllerName** = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c56")   # _FLAG_WRITE_NO_RESPONSE\
 
->[!NOTE]: The pico only supports 8 characteristics so ControllerName is
-a descriptor of CtrlTypeSet but can be written similar to a characteristic.
+> [!NOTE]: The pico W only supports 8 handles from the gatts_register_services
+command. This is for both characteristics and descriptors. Everything will appear
+to work correctly and a valid value will be returned for the handles, however,
+the low level bluetooth stack won't hold the extra handles and will return an
+error to the far end if it tried to write to write to or read the characteristic.\
+\
 
+### LEDOps\
+    The LEDOps characteristic will decode multiple keywords on the pico side
+    in order to implement the functionality. The keywords are SetLED, SetBrightness,
+    and AllOff.
 
 **Set LED:**\
-    {ID#: {'R': value, 'G': value, 'B': value, 'W': value}}\
+    {'SetLED':{ID#: {'R': value, 'G': value, 'B': value, 'W': value}}}\
 	Where ID# is a number of 1 through 4 corresponding to controller 1 through 4\
 	"R", "G", "B", and "W" correspond to the 4 channels on each controller. \ 
 	Value is the RGBW value from 0 to 255.  \
@@ -34,14 +40,14 @@ a descriptor of CtrlTypeSet but can be written similar to a characteristic.
 	can be turned on or off independently with or value of 0 or 255.  Only the
 	channel being controlled should be included in the message.\
 	e.g.\
-	{'4':{'R':'255', 'G': '0', 'B': '0', 'W': '0'}}    # Controller 4 (RGBW) Channel 1 red\
-	{'3': {'R': '128', 'G': '128', 'B': '128))         # Controller 3 (RGB+1) set RGB LED color\
-	{'3': {'W': '255'))                                # Controller 3 (RGB+1) turn on +1 light\
-	('2': {'B': '255'))                                # Controller 2 (4Chan) turn on 3rd light
+	{'SetLED':{'4':{'R':'255', 'G': '0', 'B': '0', 'W': '0'}}}    # Controller 4 (RGBW) Channel 1 red\
+	{'SetLED':{'3': {'R': '128', 'G': '128', 'B': '128}}}         # Controller 3 (RGB+1) set RGB LED color\
+	{'SetLED':{'3': {'W': '255'}}}                               # Controller 3 (RGB+1) turn on +1 light\
+	{'SetLED':{'2': {'B': '255'}}}                                # Controller 2 (4Chan) turn on 3rd light
 	
 	
 **Set Brightness:**\
-    {Ctrl#: {'R': ndx, 'G': ndx, 'B': ndx, 'W': ndx}}\
+    {'SetBrightness':{Ctrl#: {'R': ndx, 'G': ndx, 'B': ndx, 'W': ndx}}}\
 	Where Ctrl# is a number of 1 through 4 corresponding to controller 1 through 4.\
 	"R", "G", "B", and "W" correspond to the 4 channels on each controller.  \
 	ndx is a number between 0 and 3 to indicate 4 different brightness levels.\
@@ -55,36 +61,40 @@ a descriptor of CtrlTypeSet but can be written similar to a characteristic.
 	Likewise, for a 4Channel controller, all four channels can be controlled 
 	independently, so the json message should only contain one of the channels.\
 	e.g. \
-	{'4': {'R': '3', 'G': '3', 'B': '3', 'W': '3'}}    # Controller 4, of type RGBW with\
+	{'SetBrightness':{'4': {'R': '3', 'G': '3', 'B': '3', 'W': '3'}}}    # Controller 4, of type RGBW with\
 	the brightness being set to the max.\
-	{'1': {'W': '0'}}    # Controller 1, of type RGB+1 with the +1 channel being set to minimum\
-	{'2': {'G': '2'}}    # Controller 2, of type 4Chan with the second channel being set to 2.
+	{'SetBrightness':{'1': {'W': '0'}}}    # Controller 1, of type RGB+1 with the +1 channel being set to minimum\
+	{'SetBrightness':{'2': {'G': '2'}}}    # Controller 2, of type 4Chan with the second channel being set to 2.
 
 
 **All Off:**\
     Turn off all 4 channels on all 4 controllers.  Currently there is
 	no requirement to turn all leds on.  Only one message is needed to
-	turn off all 4 controllers so the "1" in cmd has no meaning.\
-	{cmd: value}\
-	Where cmd is "1"\
-	value is "on" or "off"\
+	turn off all 4 controllers so the "1" in value has no meaning.\
+	{'AllOff: value}\
+	Where value is "1"\
 	e.g.\
-    {'1':'off'}
+    {'AllOff':'1'}
 	
+### SceneOps\
+    The SceneOps characteristic will decode multiple keywords to implement the
+    functionality. The keywords are SelectScene and SaveScene.
+\
+
 **Scene Selection:**\
 	{keyword: value}\
-	Where keyword is one of "LEDScene"\
-	Value is a number of 1 through 4\
-	e.g. {"LEDScene": "1"}
+	Where keyword is one of "SelectScene"\
+	Value is a number of 1 through 8\
+	e.g. {"SelectScene": "1"}
 	
 **Scene Save Configuration:**\
-	{scene#: name, 'isDefault': 'Yes'}\
-	Where scene# is a number from 1 to 4 corresponding to the four scenes that can be saved.\
-	name is the custom name the user entered.  Maximum of 10 characters.\
-	'isDefault' is a hard coded keyword. This indicates if this scene should\
-	be automatically set on startup of the controller.\
+	{'SaveScene':{scene#: {'Name': aName, 'isDefault': value}}}\
+	Where scene# is a number from 1 to 8 corresponding to the eight scenes that can be saved.\
+	aName is the custom name the user entered.  Maximum of 10 characters.\
+	value after 'isDefault' is either 'Yes' or 'No'. It indicates if this scene should be automatically set
+	on startup of the controller.\
 	When Scene Save is invoked, how the LEDs are set on the 4 controllers is saved to a file.\
-	e.g. {'1': 'ABigName10', 'Default', 'Yes'}}
+	e.g. {'SaveScene':{'1':{'Name': 'ABigName10', 'isDefault', 'Yes'}}}
 	
 **Set Controller Type:**\
     {Ctrl#:{'Type': type, 'Name': 'ABigName10', ChanNames: {'RGBW': 'ABigName10', 'RGB': 'ABigName10', 'R': 'ABigName10', 'G': 'ABigName10', 'B': 'ABigName10', 'W': 'ABigName10'}}}\
@@ -95,8 +105,8 @@ a descriptor of CtrlTypeSet but can be written similar to a characteristic.
 	When the type is 'RGBW', ChanNames should only contain the single key, 'RGBW' as all four channels will
 	fall under the same name.  When the type is 'RGB+1', ChanNames should only contain the two keys:
 	'RGB' and 'W' as the first three channels will fall under the same name.  When the type is '4Chan',
-	ChanNames should contain the four keys: 'R', 'G', 'B', and 'W' with their respective names.\
-	
+	ChanNames should contain the four keys: 'R', 'G', 'B', and 'W' with their respective names.
+\	
     e.g.\
 	{'1': {'Type': 'RGBW', 'Name': 'Cabinet', 'ChanNames': {'RGBW': 'Cabinet'}}}\
 	{'2': {'Type': 'RGB+1', 'Name': 'Cabinet', 'ChanNames': {'RGB': 'CabLeft', 'W':'CabRight'}}}\
@@ -113,14 +123,22 @@ a descriptor of CtrlTypeSet but can be written similar to a characteristic.
 **Send Configuration:**\
     To get the configuration message, the central first has to subscribe to the notify attribute
 	of the config characteristic.  Then when the central wants the data, it writes a simple
-	message to the config characteristic.  Then,each notify result will contain a chunk of
+	message to the config characteristic. Then, each notify result will contain a chunk of
 	the config message. The last chunk will be terminated by a '\n' byte. The central should
 	append the chunks while looking for the '\n'. The central should strip the '\n' before 
-	appending the last chunk.  Then the message will be complete and a valid json message.
-	
+	appending the last chunk.  Then the message will be complete and a valid json message.\
+\
     The message below is the return message containing the configuration that will 
 	come to the phone app from the controller when the app first connects to the 
-	controller in order to set the types and names in the app.\
+	box in order to set the types and names in the app. All four controllers will be
+	represented. Only scenes that are actually defined will be sent. If no scenes are
+	defined, the "Scenes" keyword will not be present. SelectedScene will indicate
+	a scene that is currently selected in an active box.  If no scene is selected,
+	the "SelectedScene" keyword will not be present. "SceneStates" indicate the LEDs
+	that are currently lit in an active box. If no LED are lit, the "SceneStates"
+	keyword will not be present. "DefaultScene" will indicate they scene that is set\
+	upon box powerup. It will always be present and will be either "None" or 1 through 8.\
+\
 	              {ctrl#: \
 				          {"Name": name,\
 						   "Type": type,\
@@ -130,15 +148,20 @@ a descriptor of CtrlTypeSet but can be written similar to a characteristic.
 										 "B": c3Name,\
 										 "W": c4Name\
 										}\
-						  }\
+						  },\
 				   Scenes:\
 				            {Scene#:\
 							      {"Name": name,\
-						           "Default": Yes/No\
 								   "RGBWValues": {all 4 channels on all 4 controllers}\
 								   "Brightness": {all 4 channels on all 4 controllers}\
 								  }\
-							}\
+							},\
+				   DefaultScene: Scene#,\
+				   ConfigVersion: "1.0"",\
+				   SelectedScene: Scene#,\
+				   LEDStates: {ctrl#:{'Values':{'R': value, 'G': value, 'B': value, 'W': value}}\
+				                     {'Brightness: {'R': value, 'G': value, 'B': value, 'W': value}}\
+							  }\
 				  }\
 	Where "ctrl#" is a number from 1 to 4 corresponding to controller 1 through 4\
 	"Name" is a custom name provided by the user for the controller\
@@ -146,13 +169,13 @@ a descriptor of CtrlTypeSet but can be written similar to a characteristic.
 	"c1Name" through "c4Name" are custom names provided by the user for the four channel
 	in each controller.  If the controller is of type RGBW, there is only one name for
 	a channel.  An RGB+1 will have 2 names, and a 4Channel will have 4 names.
-	In Scenes, Scene# will be a number from 1 to 4 corresponding to the scenes that can be defined.\
+	In Scenes, Scene# will be a number from 1 to 8 corresponding to the scenes that can be defined.\
 	"Name: will be the custom name the user gave to each saved scene.\
-	"Default" will be either Yes or No\
 	"RGBWValues" will be a dictionary of the values in the defined scene.\
 	"Brightness" will be a dictionary of the brightness for each LED in the defined scene.\
 	\
 	e.g.\ 
+	
 b'{\
     "3": \
        {"ChanNames": {"G": "Spot2", "R": "Spot1", "W": "Spot4", "B": "Spot3"}, \
