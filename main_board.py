@@ -570,6 +570,7 @@ def all_off():
     set_rgbw(4, 0, 0, 0, 0, 100, 100, 100, 100)
     set_selected_scene("None")
 
+    refresh_config_bytes()
 
 
 #----------------------------------------------------------------
