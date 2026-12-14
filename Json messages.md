@@ -6,7 +6,7 @@ need the additional quotes for both sides to correctly handle the data.\
 \
 ### Service and Characteristics\
 * **BoonService** = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c50")\
-* **ReadConfig**  = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c51")   # _FLAG_READ | _FLAG_NOTIFY\
+* **ReadConfig**  = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c51")   # _FLAG_READ | _FLAG_NOTIFY _FLAG_WRITE_NO_RESPONSE\
 * **LEDOps**      = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c52")   # _FLAG_WRITE_NO_RESPONSE\
 * **SceneOps**    = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c53")   # _FLAG_WRITE_NO_RESPONSE\
 * **CtrlTypeSet** = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c54")   # _FLAG_WRITE_NO_RESPONSE\
@@ -50,7 +50,7 @@ error to the far end if it tried to write to write to or read the characteristic
     {'SetBrightness':{Ctrl#: {'R': ndx, 'G': ndx, 'B': ndx, 'W': ndx}}}\
 	Where Ctrl# is a number of 1 through 4 corresponding to controller 1 through 4.\
 	"R", "G", "B", and "W" correspond to the 4 channels on each controller.  \
-	ndx is a number between 0 and 3 to indicate 4 different brightness levels.\
+	ndx is a number between 0 and 100 to indicate the different brightness levels.\
 	For an RGBW type controller, the same value should be sent for all 4 channels.
 	For an RGB+1 type controller, there will be separate controls on the phone app
 	for the RGB vs. the +1 channel.  If the brightness control is changed on the 
@@ -61,10 +61,10 @@ error to the far end if it tried to write to write to or read the characteristic
 	Likewise, for a 4Channel controller, all four channels can be controlled 
 	independently, so the json message should only contain one of the channels.\
 	e.g. \
-	{'SetBrightness':{'4': {'R': '3', 'G': '3', 'B': '3', 'W': '3'}}}    # Controller 4, of type RGBW with\
+	{'SetBrightness':{'4': {'R': '100', 'G': '100', 'B': '100', 'W': '100'}}}    # Controller 4, of type RGBW with\
 	the brightness being set to the max.\
 	{'SetBrightness':{'1': {'W': '0'}}}    # Controller 1, of type RGB+1 with the +1 channel being set to minimum\
-	{'SetBrightness':{'2': {'G': '2'}}}    # Controller 2, of type 4Chan with the second channel being set to 2.
+	{'SetBrightness':{'2': {'G': '50'}}}    # Controller 2, of type 4Chan with the second channel being set to 50%.
 
 
 **All Off:**\
@@ -159,8 +159,14 @@ error to the far end if it tried to write to write to or read the characteristic
 				   DefaultScene: Scene#,\
 				   ConfigVersion: "1.0"",\
 				   SelectedScene: Scene#,\
-				   LEDStates: {ctrl#:{'Values':{'R': value, 'G': value, 'B': value, 'W': value}}\
-				                     {'Brightness: {'R': value, 'G': value, 'B': value, 'W': value}}\
+				   LEDValueStates: {'1R': value, '1G': value, '1B': value, '1W': value}\
+				                   {'2R': value, '2G': value, '2B': value, '2W': value}\
+				                   {'3R': value, '3G': value, '3B': value, '3W': value}\
+				                   {'4R': value, '4G': value, '4B': value, '4W': value}\
+				   LEDBrightStates: {'1R': value, '1G': value, '1B': value, '1W': value}\
+				                    {'2R': value, '2G': value, '2B': value, '2W': value}\
+				                    {'3R': value, '3G': value, '3B': value, '3W': value}\
+				                    {'4R': value, '4G': value, '4B': value, '4W': value}\
 							  }\
 				  }\
 	Where "ctrl#" is a number from 1 to 4 corresponding to controller 1 through 4\

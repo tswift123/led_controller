@@ -102,7 +102,8 @@ class ConfigObj:
 
     #----------------------------------------------
     #--- get_ctrl_type
-    #--- Both ctrlNum and aType must be strings.
+    #--- ctrlNum must be a string. Returns the type
+    #--- as a string.
     #--- ctrlNum must be a value from 1 to 4
     #----------------------------------------------
     def get_ctrl_type(self, ctrlNum) -> str:
@@ -125,6 +126,26 @@ class ConfigObj:
         self.write_to_file()
 
 
+    #----------------------------------------------
+    #--- read_default_scene
+    #--- Scan through saved scenes and look for one
+    #--- that is a default. Returns either a scene
+    #--- number as a string or "None" if there are
+    #--- no scenes or none are set as default.
+    #----------------------------------------------
+    def read_scene_default(self) -> str:
+        retStr = "None"
+        
+        #--- If a dictionary is empty, it evaluates as false.
+        #--- If it has contents, it evaluates as true.
+        if self.config_dict["Scenes"]:
+            for sceneNum in self.config_dict["Scenes"].keys():
+                if self.config_dict["Scenes"][sceneNum]["isDefault"] == "Yes":
+                    retStr = sceneNum
+                    
+        return retStr
+    
+    
     #----------------------------------------------
     #--- write_to_file
     #--- Both ctrlNum and aType must be strings.

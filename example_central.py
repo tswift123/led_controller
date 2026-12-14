@@ -23,14 +23,11 @@ _ENV_SENSE_TEMP_UUID = bluetooth.UUID(0x2A6E)
 #--- Define service and characteristics UUIDs to match peripheral
 SERVICE_UUID = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c50")
 CONFIG_CHAR_UUID = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c51")
-SET_LED_CHAR_UUID = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c52")
-SET_BRIGHT_CHAR_UUID = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c53")
-ALL_OFF_CHAR_UUID = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c54")
-SELECT_SCENE_CHAR_UUID = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c55")
-SAVE_SCENE_CHAR_UUID = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c56")
-SET_CTRL_TYPE_CHAR_UUID = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c57")
-BOX_ID_CHAR_UUID = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c58")
-SET_CONTROLLER_NAME_CHAR_UUID = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c59")
+LED_OPS_CHAR_UUID = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c52")
+SCENE_OPS_CHAR_UUID = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c53")
+SET_CTRL_TYPE_CHAR_UUID = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c54")
+BOX_ID_CHAR_UUID = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c55")
+SET_CONTROLLER_NAME_CHAR_UUID = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c56")
 
 SCAN_DURATION_MS = const(5000)
 SCAN_INTERVAL_US = const(30000)
@@ -55,12 +52,14 @@ def rgbw_brightness_string(ctrlNum, val):
     #--- {'1':{'W':'255'}}
     chanVal = {}
     ctrlStr = {}
+    cmdStr = {}
     chanVal['R'] = val
     chanVal['G'] = val
     chanVal['B'] = val
     chanVal['W'] = val
     ctrlStr[ctrlNum] = chanVal
-    cfgDataStr = json.dumps(ctrlStr)
+    cmdStr["SetBrightness"] = ctrlStr
+    cfgDataStr = json.dumps(cmdStr)
     bcfgDataStr = cfgDataStr.encode('utf-8')
 
     return bcfgDataStr
@@ -73,14 +72,16 @@ def rgbw_brightness_string(ctrlNum, val):
 #--- an RGB+1 controller..
 #----------------------------------------------------------------
 def rgb_1_brightness_string(ctrlNum, val):
-    #--- {'1':{'W':'255'}}
+    #--- {"SetBrightness":{'1':{'W':'255'}}}
     chanVal = {}
     ctrlStr = {}
     chanVal['R'] = val
     chanVal['G'] = val
     chanVal['B'] = val
     ctrlStr[ctrlNum] = chanVal
-    cfgDataStr = json.dumps(ctrlStr)
+    cmdStr = {}
+    cmdStr["SetBrightness"] = ctrlStr
+    cfgDataStr = json.dumps(cmdStr)
     bcfgDataStr = cfgDataStr.encode('utf-8')
 
     return bcfgDataStr
@@ -94,12 +95,14 @@ def rgb_1_brightness_string(ctrlNum, val):
 #--- character.
 #----------------------------------------------------------------
 def fourChan_brightness_string(ctrlNum, chanNum, val):
-    #--- {'1':{'W':'255'}}
+    #--- {"SetBrightness":{'1':{'W':'255'}}}
     chanVal = {}
     ctrlStr = {}
     chanVal[chanNum] = val
     ctrlStr[ctrlNum] = chanVal
-    cfgDataStr = json.dumps(ctrlStr)
+    cmdStr = {}
+    cmdStr["SetBrightness"] = ctrlStr
+    cfgDataStr = json.dumps(cmdStr)
     bcfgDataStr = cfgDataStr.encode('utf-8')
 
     return bcfgDataStr
@@ -129,8 +132,17 @@ def one_led_string(ctrlNum, chan, val):
 def save_scene_string(sceneNum):
     ctrlStr = {}
     sceneStr = {}
-    sceneStr[sceneNum] = "ASceneName"
-    cfgDataStr = json.dumps(sceneStr)
+    cmdStr = {}
+    if sceneNum == 1:
+        ctrlStr["Name"] = "SceneName1"
+        ctrlStr["isDefault"] = "No"
+    else:
+        ctrlStr["Name"] = "SceneName2"
+        ctrlStr["isDefault"] = "Yes"
+        
+    sceneStr[str(sceneNum)] = ctrlStr
+    cmdStr["SaveScene"] = sceneStr
+    cfgDataStr = json.dumps(cmdStr)
     bcfgDataStr = cfgDataStr.encode('utf-8')
 
     return bcfgDataStr
@@ -142,7 +154,7 @@ def save_scene_string(sceneNum):
 #----------------------------------------------------------------
 def select_scene_string(sceneNum):
     ctrlStr = {}
-    ctrlStr["LEDScene"] = sceneNum
+    ctrlStr["SelectScene"] = str(sceneNum)
     cfgDataStr = json.dumps(ctrlStr)
     bcfgDataStr = cfgDataStr.encode('utf-8')
 
@@ -154,10 +166,10 @@ def select_scene_string(sceneNum):
 #--- Build the short json string to turn off all LEDs.
 #----------------------------------------------------------------
 def all_off_string():
-    #--- {'1':'off'}
-    ctrlStr = {}
-    ctrlStr[1] = 'off'
-    cfgDataStr = json.dumps(ctrlStr)
+    #--- {'AllOff':'1'}
+    cmdStr = {}
+    cmdStr['AllOff'] = '1'
+    cfgDataStr = json.dumps(cmdStr)
     bcfgDataStr = cfgDataStr.encode('utf-8')
 
     return bcfgDataStr
@@ -217,9 +229,10 @@ def set_ctrl_type_string(ctrlNum):
 #--- controller 1 and 4 are RGBW, 2 is RGB+1, and 3 is 4Chan.
 #----------------------------------------------------------------
 def build_short_json_string(ctrlVal):
-    #--- {'1':{'W':'255'}}
+    #--- {SetLED: {'1':{'W':'255'}})
     chanVal = {}
     ctrlStr = {}
+    cmdStr = {}
     if 1 == ctrlVal:
         chanVal["R"] = "255"
         chanVal["G"] = "000"
@@ -242,7 +255,8 @@ def build_short_json_string(ctrlVal):
         chanVal["W"] = "000"
 
     ctrlStr[ctrlVal] = chanVal
-    cfgDataStr = json.dumps(ctrlStr)
+    cmdStr["SetLED"] = ctrlStr
+    cfgDataStr = json.dumps(cmdStr)
     bcfgDataStr = cfgDataStr.encode('utf-8')
 
     return bcfgDataStr
@@ -463,14 +477,11 @@ async def main():
                     print(f"  Characteristic found: {aChar}")
                 
                 config_char = await led_service.characteristic(CONFIG_CHAR_UUID)
-                set_led_char = await led_service.characteristic(SET_LED_CHAR_UUID)
-                brightness_char = await led_service.characteristic(SET_BRIGHT_CHAR_UUID)
-                all_off_char = await led_service.characteristic(ALL_OFF_CHAR_UUID)
-                select_scene_char = await led_service.characteristic(SELECT_SCENE_CHAR_UUID)
-                save_scene_char = await led_service.characteristic(SAVE_SCENE_CHAR_UUID)
+                led_ops_char = await led_service.characteristic(LED_OPS_CHAR_UUID)
+                scene_ops_char = await led_service.characteristic(SCENE_OPS_CHAR_UUID)
                 set_ctrl_type_char = await led_service.characteristic(SET_CTRL_TYPE_CHAR_UUID)
                 box_id_char = await led_service.characteristic(BOX_ID_CHAR_UUID)
-                set_controller_name_char = await set_ctrl_type_char.descriptor(SET_CONTROLLER_NAME_CHAR_UUID)
+                set_controller_name_char = await led_service.characteristic(SET_CONTROLLER_NAME_CHAR_UUID)
                 
                 print("SetCtrlType: ", set_ctrl_type_char)
                 print("ControllerName: ", set_controller_name_char)
@@ -485,7 +496,7 @@ async def main():
                 await asyncio.sleep_ms(5000)
                 continue
 
-            dimIndex = 1
+            dimIndex = 0
 
 
             while True:
@@ -512,47 +523,47 @@ async def main():
                     json_str = build_short_json_string(idx)
 #                    print("JSON string: ", json_str)
 #                    print("Length: ", len(json_str))
-                    await set_led_char.write(json_str)
+                    await led_ops_char.write(json_str)
                     
                 elif 2 == idx:
                     #--- Write json byte string to peripheral
                     json_str = build_short_json_string(idx)
-                    await set_led_char.write(json_str)
+                    await led_ops_char.write(json_str)
                     
                 elif 3 == idx:
                     #--- Write json byte string to peripheral
                     json_str = build_short_json_string(idx)
-                    await set_led_char.write(json_str)
+                    await led_ops_char.write(json_str)
                     
                 elif 4 == idx:
                     #--- Write json byte string to peripheral
                     json_str = build_short_json_string(idx)
-                    await set_led_char.write(json_str)
+                    await led_ops_char.write(json_str)
                     
                 elif 5 == idx:
                     if dimIndex >= 100:
-                        dimIndex = 1
+                        dimIndex = 0
                     else:
-                        dimIndex = dimIndex + 5
+                        dimIndex = dimIndex + 10
                     
                     json_str = rgbw_brightness_string(1, dimIndex)
 #                    print("Brightness string: ", json_str)
-                    await brightness_char.write(json_str)
+                    await led_ops_char.write(json_str)
 
                 elif 6 == idx:
                     json_str = all_off_string()
 #                    print("All Off string: ", json_str)
-                    await all_off_char.write(json_str)
+                    await led_ops_char.write(json_str)
 
                 elif 7 == idx:
                     json_str = select_scene_string(1)
 #                    print("Select scene string: ", json_str)
-                    await select_scene_char.write(json_str)
+                    await scene_ops_char.write(json_str)
 
                 elif 8 == idx:
                     json_str = save_scene_string(1)
 #                    print("Save scene string: ", json_str)
-                    await save_scene_char.write(json_str)
+                    await scene_ops_char.write(json_str)
 
                 elif 9 == idx:
                     json_str = set_ctrl_type_string(1)
@@ -570,33 +581,33 @@ async def main():
                     
                 elif 10 == idx:
                     if dimIndex >= 100:
-                        dimIndex = 1
+                        dimIndex = 0
                     else:
-                        dimIndex = dimIndex + 5
+                        dimIndex = dimIndex + 10
                     
                     json_str = rgb_1_brightness_string(2, dimIndex)
 #                    print("Brightness string: ", json_str)
-                    await brightness_char.write(json_str)
+                    await led_ops_char.write(json_str)
 
                 elif 11 == idx:
                     if dimIndex >= 100:
-                        dimIndex = 1
+                        dimIndex = 0
                     else:
-                        dimIndex = dimIndex + 5
+                        dimIndex = dimIndex + 10
                     
                     json_str = fourChan_brightness_string(3, 'B', dimIndex)
 #                    print("Brightness string: ", json_str)
-                    await brightness_char.write(json_str)
+                    await led_ops_char.write(json_str)
 
                 elif 12 == idx:
                     json_str = select_scene_string(2)
 #                    print("Select scene string: ", json_str)
-                    await select_scene_char.write(json_str)
+                    await scene_ops_char.write(json_str)
 
                 elif 13 == idx:
                     json_str = save_scene_string(2)
 #                    print("Save scene string: ", json_str)
-                    await save_scene_char.write(json_str)
+                    await scene_ops_char.write(json_str)
 
                 elif 14 == idx:
                     #--- Read the ID from the peripheral

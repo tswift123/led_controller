@@ -47,6 +47,11 @@ _UART_SERVICE = (
 
 #--- Out custom service and characteristics.
 #--- Define UUIDs for the service and characteristics
+#---[!NOTE]: The pico W only supports 8 handles from the gatts_register_services 
+#--- command. This is for both characteristics and descriptors. Everything will appear
+#--- to work correctly and a valid value will be returned for the handles, however,
+#--- the low level bluetooth stack won't hold the extra handles and will return an
+#--- error to the far end if it tried to write to write to or read the characteristic.
 SERVICE_UUID = bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c50")
 CHAR_UUIDS = [
     bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c51"),
@@ -55,38 +60,26 @@ CHAR_UUIDS = [
     bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c54"),
     bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c55"),
     bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c56"),
-    bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c57"),
-    bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c58"),
-    bluetooth.UUID("b00d0c55-1111-2222-3333-0000b00d0c59"),
 ]
 
-#--- Set flags for the controller name descriptor
-#--- Add iot as a descriptor of the ctrlType_char
-controller_name_char = (CHAR_UUIDS[8], _FLAG_WRITE | _FLAG_WRITE_NO_RESPONSE)
-
-#--- Create 8 characteristics; one readable with notify,
-#--- one simply readable, and the rest writable
+#--- Create characteristics with their flags.
 config_char = (CHAR_UUIDS[0], _FLAG_READ | _FLAG_NOTIFY | _FLAG_WRITE_NO_RESPONSE)
-set_led_char = (CHAR_UUIDS[1], _FLAG_WRITE_NO_RESPONSE)
-setBright_char = (CHAR_UUIDS[2], _FLAG_WRITE_NO_RESPONSE)
-allOff_char = (CHAR_UUIDS[3], _FLAG_WRITE_NO_RESPONSE)
-sceneSelect_char = (CHAR_UUIDS[4], _FLAG_WRITE_NO_RESPONSE)
-sceneSave_char = (CHAR_UUIDS[5], _FLAG_WRITE_NO_RESPONSE)
-ctrlType_char = (CHAR_UUIDS[6], _FLAG_WRITE_NO_RESPONSE, (controller_name_char,))
-readID_char = (CHAR_UUIDS[7], _FLAG_READ)
+led_ops_char = (CHAR_UUIDS[1], _FLAG_WRITE_NO_RESPONSE)
+scene_ops_char = (CHAR_UUIDS[2], _FLAG_WRITE_NO_RESPONSE)
+ctrl_type_char = (CHAR_UUIDS[3], _FLAG_WRITE_NO_RESPONSE)
+read_id_char = (CHAR_UUIDS[4], _FLAG_READ)
+controller_name_char = (CHAR_UUIDS[5], _FLAG_WRITE | _FLAG_WRITE_NO_RESPONSE)
 
 #--- Create the BLE service and assign it's characteristics.  
 #--- The service is a tuple of the form (service_uuid, (char1, char2, ...)) 
 #--- where each char is a tuple of the form (char_uuid, flags).  
 #--- The service is then registered with the BLE stack.
 charSet = (config_char,
-           set_led_char,
-           readID_char,
-           allOff_char,
-           sceneSelect_char,
-           sceneSave_char,
-           ctrlType_char,
-           setBright_char,
+           led_ops_char,
+           scene_ops_char,
+           ctrl_type_char,
+           read_id_char,
+           controller_name_char,
            )
 
 service2 = (SERVICE_UUID, charSet)
@@ -102,26 +95,17 @@ class LEDPeripheral:
         self._ble.active(True)
         self._ble.irq(self._irq)
         ((self._handle_config, 
-          self._handle_setLED,
-          self._handle_readID,
-          self._handle_allOff, 
-          self._handle_sceneSelect, 
-          self._handle_sceneSave,
+          self._handle_ledOps,
+          self._handle_sceneOps, 
           self._handle_setCtrlType,
+          self._handle_readID,
           self._handle_controllerName,
-          self._handle_setBright, 
           ),) = self._ble.gatts_register_services(SERVICES)
         self._connections = set()
 #        self._config_callback = None
-#        print("setCtrlType: ", self._handle_setCtrlType)
-#        print("controllerName: ", self._handle_controllerName)
-#        print("readID: ", self._handle_readID)
-        
-        self._setLED_callback = None
-        self._setBright_callback = None
-        self._allOff_callback = None
+        self._ledOps_callback = None
         self._sceneSelect_callback = None
-        self._sceneSave_callback = None
+        self._sceneOps_callback = None
         self._setCtrlType_callback = None
         self._setID_callback = None
         self._long_string_data = None
@@ -130,16 +114,11 @@ class LEDPeripheral:
         self._payload = advertising_payload(name=name, services=[SERVICE_UUID])
         self._ble.config(mtu=_MTU)
         self._ble.gatts_set_buffer(self._handle_config, _MTU)
-        self._ble.gatts_set_buffer(self._handle_setLED, _MTU)
-        self._ble.gatts_set_buffer(self._handle_setBright, _MTU)
-        self._ble.gatts_set_buffer(self._handle_allOff, _MTU)
-        self._ble.gatts_set_buffer(self._handle_sceneSelect, _MTU)
-        self._ble.gatts_set_buffer(self._handle_sceneSave, _MTU)
+        self._ble.gatts_set_buffer(self._handle_ledOps, _MTU)
+        self._ble.gatts_set_buffer(self._handle_sceneOps, _MTU)
         self._ble.gatts_set_buffer(self._handle_setCtrlType, _MTU)
         self._ble.gatts_set_buffer(self._handle_readID, _MTU)
         self._ble.gatts_set_buffer(self._handle_controllerName, _MTU)
-#        print("payload:", self._payload)
-#        print("Length:", len(self._payload))
         self._advertise()
 
     #---------------------------------------------------------
@@ -163,16 +142,10 @@ class LEDPeripheral:
 #            print("Write request on handle:", value_handle, "with value:", value)
 #            print("setType handle:", self._handle_setCtrlType)
 #            print("Callback:", self._setCtrlType_callback)
-            if value_handle == self._handle_setLED and self._setLED_callback:
-                self._setLED_callback(value)
-            elif value_handle == self._handle_setBright and self._setBright_callback:
-                self._setBright_callback(value)
-            elif value_handle == self._handle_allOff and self._allOff_callback:
-                self._allOff_callback(value)
-            elif value_handle == self._handle_sceneSelect and self._sceneSelect_callback:
-                self._sceneSelect_callback(value)
-            elif value_handle == self._handle_sceneSave and self._sceneSave_callback:
-                self._sceneSave_callback(value)
+            if value_handle == self._handle_ledOps and self._ledOps_callback:
+                self._ledOps_callback(value)
+            elif value_handle == self._handle_sceneOps and self._sceneOps_callback:
+                self._sceneOps_callback(value)
             elif value_handle == self._handle_setCtrlType and self._setCtrlType_callback:
                 self._setCtrlType_callback(value)
             elif value_handle == self._handle_controllerName and self._controllerName_callback:
@@ -227,20 +200,11 @@ class LEDPeripheral:
     #--- and when it does, the corresponding callback will be called 
     #--- with the value that was written.
     #--------------------------------------------------------------
-    def set_setLED_callback(self, callback):
-        self._setLED_callback = callback
+    def set_ledOps_callback(self, callback):
+        self._ledOps_callback = callback
 
-    def set_setBright_callback(self, callback):
-        self._setBright_callback = callback
-
-    def set_allOff_callback(self, callback):
-        self._allOff_callback = callback
-
-    def set_sceneSelect_callback(self, callback):
-        self._sceneSelect_callback = callback
-
-    def set_sceneSave_callback(self, callback):
-        self._sceneSave_callback = callback
+    def set_sceneOps_callback(self, callback):
+        self._sceneOps_callback = callback
 
     def set_setCtrlType_callback(self, callback):
         self._setCtrlType_callback = callback

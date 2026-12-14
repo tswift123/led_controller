@@ -107,6 +107,16 @@ global selectedScene;
 selectedScene = "None"
 
 #------------------------------------------------
+#--- set_selected_scene
+#--- This function sets the currently selected scene.
+#--- It updates the global selectedScene variable.
+#------------------------------------------------
+def set_selected_scene(sceneNum):
+    global selectedScene
+    selectedScene = sceneNum
+
+
+#------------------------------------------------
 #--- set_channel_names 
 #--- This function is used to set the names of the
 #--- channels of the passed in controller number.
@@ -340,8 +350,7 @@ def refresh_config_bytes():
     #--- If the controller has a scene set, add it
     #--- to the config message so a second phone
     #--- can get the correct state.
-    if (selectedScene != "None"):
-        localDict["selectedScene"] = selectedScene
+    localDict["SelectedScene"] = selectedScene
 
     #--- Only include LED states if at least one LED has a non-zero value.
     if (saved_rgbw_values["1R"] + saved_rgbw_values["1G"] + saved_rgbw_values["1B"] + saved_rgbw_values["1W"] +
@@ -367,59 +376,21 @@ def refresh_config_bytes():
 #----------------------------------------------------------------
 def save_scene(data):
  #   print("In save scene. Got data: ", data)
-    if "isDefault" in data:
-        isDef = data["isDefault"]
+
+    if list(data.keys())[0] in ["1", "2", "3", "4", "5", "6", "7", "8"]:
+        sceneKey = list(data.keys())[0]
+
+        if "isDefault" in data[sceneKey]:
+            isDef = data[sceneKey]["isDefault"]
+        else:
+            isDef = "No"
+
+        file_path = "Scene{}.json".format(sceneKey)
+        aName = data[sceneKey]["Name"]
+        set_selected_scene(sceneKey)
+        save_scene_config(sceneKey, aName, isDef, file_path)
     else:
-        isDef = "No"
-
-    if "1" in data:
- #       print("Found save scene 1")
-        config_file_path = "Scene1.json"
-        aName = data["1"]
-        selectedScene = "1"
-        save_scene_config("1", aName, isDef, config_file_path)
-
-    if "2" in data:
-        config_file_path = "Scene2.json"
-        aName = data["2"]
-        selectedScene = "2"
-        save_scene_config("2", aName, isDef, config_file_path)
-
-    if "3" in data:
-        config_file_path = "Scene3.json"
-        aName = data["3"]
-        selectedScene = "3"
-        save_scene_config("3", aName, isDef, config_file_path)
-
-    if "4" in data:
-        config_file_path = "Scene4.json"
-        aName = data["4"]
-        selectedScene = "4"
-        save_scene_config("4", aName, isDef, config_file_path)
-
-    if "5" in data:
-        config_file_path = "Scene5.json"
-        aName = data["5"]
-        selectedScene = "5"
-        save_scene_config("5", aName, isDef, config_file_path)
-
-    if "6" in data:
-        config_file_path = "Scene6.json"
-        aName = data["6"]
-        selectedScene = "6"
-        save_scene_config("6", aName, isDef, config_file_path)
-
-    if "7" in data:
-        config_file_path = "Scene7.json"
-        aName = data["7"]
-        selectedScene = "7"
-        save_scene_config("7", aName, isDef, config_file_path)
-
-    if "8" in data:
-        config_file_path = "Scene8.json"
-        aName = data["8"]
-        selectedScene = "8"
-        save_scene_config("8", aName, isDef, config_file_path)
+        print("Invalid scene key: ", list(data.keys())[0])
 
     refresh_config_bytes()
 
@@ -518,48 +489,19 @@ def set_a_scene(data):
 
 #----------------------------------------------------------------
 #--- load_scene
-#--- Figure out the scene number from the passed in data and then
-#--- retrieve that scene from a file and turn on the LEDs.
+#--- The "SelectScene" command has already been parse out by the
+#--- interrupt handler so only the scene number is passed in.
+#--- Retrieve that scene from a file and turn on the LEDs.
 #---
 #----------------------------------------------------------------
-def load_scene(oneSceneNum):
-
-    sceneNum = int(oneSceneNum)
-    config_file_path = ""
+def load_scene(sceneNum):
+    
+    file_path = ""
     sceneKey = ""
 
-    if sceneNum == 1:
-#        print("Found load scene 1")
-        config_file_path = "Scene1.json"
-        sceneKey = "1"
-
-    elif sceneNum == 2:
-        config_file_path = "Scene2.json"
-        sceneKey = "2"
-
-    elif sceneNum == 3:
-        config_file_path = "Scene3.json"
-        sceneKey = "3"
-
-    elif sceneNum == 4:
-        config_file_path = "Scene4.json"
-        sceneKey = "4"
-
-    elif sceneNum == 5:
-        config_file_path = "Scene5.json"
-        sceneKey = "5"
-
-    elif sceneNum == 6:
-        config_file_path = "Scene6.json"
-        sceneKey = "6"
-
-    elif sceneNum == 7:
-        config_file_path = "Scene7.json"
-        sceneKey = "7"
-
-    elif sceneNum == 8:
-        config_file_path = "Scene8.json"
-        sceneKey = "8"
+    if sceneNum in ["1", "2", "3", "4", "5", "6", "7", "8"]:
+        file_path = "Scene{}.json".format(sceneNum)
+        sceneKey = sceneNum
 
     else:
         print("Invalid scene number: ", sceneNum)
@@ -567,23 +509,21 @@ def load_scene(oneSceneNum):
 
     sceneData = {}
 
-    filePath = config_file_path
-    if sceneNum in [1, 2, 3, 4, 5, 6, 7, 8]:
-        try:
-            with open(filePath, "r") as file:
-                sceneData = ujson.load(file)
-                set_a_scene(sceneData[sceneKey])
-                selectedScene = oneSceneNum
+    try:
+        with open(file_path, "r") as file:
+            sceneData = ujson.load(file)
+            set_a_scene(sceneData[sceneKey])
+            set_selected_scene(sceneNum)
 
-        except OSError:
-            #--- Failed to open file for read so no
-            #--- scene data has been saved. Nothing
-            #--- to do.
-    #        print("Failed to open config file for write")
-            pass
-        finally:
-            if 'file' in locals():
-                file.close()
+    except OSError:
+        #--- Failed to open file for read so no
+        #--- scene data has been saved. Nothing
+        #--- to do.
+#        print("Failed to open config file for write")
+        pass
+    finally:
+        if 'file' in locals():
+            file.close()
 
 
 #----------------------------------------------------------------
@@ -628,138 +568,126 @@ def all_off():
     set_rgbw(2, 0, 0, 0, 0, 100, 100, 100, 100)
     set_rgbw(3, 0, 0, 0, 0, 100, 100, 100, 100)
     set_rgbw(4, 0, 0, 0, 0, 100, 100, 100, 100)
-    selectedScene = "None"
+    set_selected_scene("None")
 
 
 
 #----------------------------------------------------------------
-#--- on_sceneSelect_rx
+#--- setBrightness
+#--- The first key in the json string is the controller number.
+#--- Look for the RGBW values and set the brightness.
+#---
+#--- duty_u16 is ratio of duty_cycle / 65535
+#--- So we have to convert 0 to 255 into 0 to 65535
+#----------------------------------------------------------------
+def setBrightness(data):
+#    print("setBright Data received: ", data)  # Print the received data
+
+    ctrlNum = next(iter(data)) 
+#    print("First key: ", ctrlNum)
+
+    #--- If an individual LED it being changed, that invalidates any
+    #--- scene that was set. So reset.
+    set_selected_scene("None")
+    
+    if 'R' in data[ctrlNum]:
+        set_one_brightness(ctrlNum, 'R', data[ctrlNum]['R'])
+    if 'G' in data[ctrlNum]:
+        set_one_brightness(ctrlNum, 'G', data[ctrlNum]['G'])
+    if 'B' in data[ctrlNum]:
+        set_one_brightness(ctrlNum, 'B', data[ctrlNum]['B'])
+    if 'W' in data[ctrlNum]:
+        set_one_brightness(ctrlNum, 'W', data[ctrlNum]['W'])
+
+
+
+#----------------------------------------------------------------
+#--- setLED
+#--- The first key in the json string is the controller number.
+#--- Look for and set the RGBW values.
+#--- 
+#---
+#--- duty_u16 is ratio of duty_cycle / 65535
+#--- So we have to convert 0 to 255 into 0 to 65535
+#----------------------------------------------------------------
+def setLED(data):
+#    print("setLED Data received: ", data)  # Print the received data
+
+    #--- There should only be a message for a single controller
+    localDict = {}
+    ctrlNum = next(iter(data))
+#    print("Controller: ", ctrlNum)
+
+    #--- If an individual LED it being set, that invalidates any
+    #--- scene that was set. So reset.
+    set_selected_scene("None")
+    
+    if 'R' in data[ctrlNum]:
+        set_one_value(ctrlNum, 'R', data[ctrlNum]['R'])
+    if 'G' in data[ctrlNum]:
+        set_one_value(ctrlNum, 'G', data[ctrlNum]['G'])
+    if 'B' in data[ctrlNum]:
+        set_one_value(ctrlNum, 'B', data[ctrlNum]['B'])
+    if 'W' in data[ctrlNum]:
+        set_one_value(ctrlNum, 'W', data[ctrlNum]['W'])
+
+    return
+
+
+#--------------------------------------------------------------------
+#--- on_ledOps_rx
+#--- Define a callback function to handle received data to manipulate
+#--- one or more LEDs.
+#--- The first key in the json string is the commmand. Parse and pass
+#--- of the data to the appropriate routine.
+#--------------------------------------------------------------------
+def on_ledOps_rx(data):
+    print("ledOps Data received: ", data)  # Print the received data
+
+    #--- There should only be a message for a single controller
+    localDict = {}
+    dataStr = data.decode('utf-8')
+    localDict = ujson.loads(dataStr)
+    ledCommand = next(iter(localDict))
+#    print("Command: ", ledCommand)
+
+    if ledCommand == "SetLED":
+        setLED(localDict[ledCommand])
+
+    elif ledCommand == "SetBrightness":
+        setBrightness(localDict[ledCommand])
+
+    elif ledCommand == "AllOff":
+        all_off()
+    else:
+        print("Unknown ledOps command: ", ledCommand)
+
+
+    return
+
+
+#----------------------------------------------------------------
+#--- on_sceneOps_rx
 #--- Define a callback function to handle a received command
 #--- to select a predefined scene.
 #---
 #----------------------------------------------------------------
-def on_sceneSelect_rx(data):
-    print("sceneSelect Data received: ", data)  # Print the received data
+def on_sceneOps_rx(data):
+    print("sceneOps Data received: ", data)  # Print the received data
 
     #--- The only data is the scene number.
     localDict = {}
     dataStr = data.decode('utf-8')
     localDict = ujson.loads(dataStr)
  
-    if "LEDScene" in localDict:
-        load_scene(localDict["LEDScene"])
+    if "SelectScene" in localDict:
+        load_scene(localDict["SelectScene"])
 
+    elif "SaveScene" in localDict:
+        save_scene(localDict["SaveScene"])
 
-
-#----------------------------------------------------------------
-#--- on_sceneSave_rx
-#--- Define a callback function to handle a received command
-#--- to save the current state of LEDs to a file.
-#---
-#----------------------------------------------------------------
-def on_sceneSave_rx(data):
-    print("sceneSave Data received: ", data)  # Print the received data
-
-    #--- Get the scene data which is a scene number and a name.
-    localDict = {}
-    dataStr = data.decode('utf-8')
-    localDict = ujson.loads(dataStr)
- 
-    save_scene(localDict)
-
-
-
-#----------------------------------------------------------------
-#--- on_setBright_rx
-#--- Define a callback function to handle a received command
-#--- to set the brightness of the LEDs.
-#--- The first key in the json string is the controller number.
-#--- Get the controller type and call the appropriate
-#--- brightness setting function.
-#--- duty_u16 is ratio of duty_cycle / 65535
-#--- So we have to convert 0 to 255 into 0 to 65535
-#----------------------------------------------------------------
-def on_setBright_rx(data):
-    print("setBright Data received: ", data)  # Print the received data
-
-    #--- There should only be a message for a single controller
-    localDict = {}
-    dataStr = data.decode('utf-8')
-    localDict = ujson.loads(dataStr)
-    ctrlNum = next(iter(localDict))
-#    print("First key: ", ctrlNum)
-
-    #--- If an individual LED it being changed, that invalidates any
-    #--- scene that was set. So reset.
-    selected_scene = "None"
-    
-    if 'R' in localDict[ctrlNum]:
-        set_one_brightness(ctrlNum, 'R', localDict[ctrlNum]['R'])
-    if 'G' in localDict[ctrlNum]:
-        set_one_brightness(ctrlNum, 'G', localDict[ctrlNum]['G'])
-    if 'B' in localDict[ctrlNum]:
-        set_one_brightness(ctrlNum, 'B', localDict[ctrlNum]['B'])
-    if 'W' in localDict[ctrlNum]:
-        set_one_brightness(ctrlNum, 'W', localDict[ctrlNum]['W'])
-
-
-
-
-#----------------------------------------------------------------
-#--- on_allOff_rx
-#--- Define a callback function to handle a received command
-#--- to turn all LEDs off.
-#---
-#--- duty_u16 is ratio of duty_cycle / 65535
-#--- So we have to convert 0 to 255 into 0 to 65535
-#----------------------------------------------------------------
-def on_allOff_rx(data):
-    print("allOff Data received: ", data)  # Print the received data
-
-    #--- It doesn't matter what the message is, we are just
-    #--- turning everything off.
-    localDict = {}
-    dataStr = data.decode('utf-8')
-    localDict = ujson.loads(dataStr)
-    all_off()
-
-
-
-#----------------------------------------------------------------
-#--- on_setLED_rx
-#--- Define a callback function to handle received data to set an LED.
-#--- The first key in the json string is the controller number.
-#--- Get the controller type and call the appropriate
-#--- LED setting function.
-#--- 
-#---
-#--- duty_u16 is ratio of duty_cycle / 65535
-#--- So we have to convert 0 to 255 into 0 to 65535
-#----------------------------------------------------------------
-def on_setLED_rx(data):
-    print("setLED Data received: ", data)  # Print the received data
-
-    #--- There should only be a message for a single controller
-    localDict = {}
-    dataStr = data.decode('utf-8')
-    localDict = ujson.loads(dataStr)
-    ctrlNum = next(iter(localDict))
-#    print("Controller: ", ctrlNum)
-
-    #--- If an individual LED it being set, that invalidates any
-    #--- scene that was set. So reset.
-    selected_scene = "None"
-    
-    if 'R' in localDict[ctrlNum]:
-        set_one_value(ctrlNum, 'R', localDict[ctrlNum]['R'])
-    if 'G' in localDict[ctrlNum]:
-        set_one_value(ctrlNum, 'G', localDict[ctrlNum]['G'])
-    if 'B' in localDict[ctrlNum]:
-        set_one_value(ctrlNum, 'B', localDict[ctrlNum]['B'])
-    if 'W' in localDict[ctrlNum]:
-        set_one_value(ctrlNum, 'W', localDict[ctrlNum]['W'])
-
-    return
+    else:
+        print("Invalid sceneOps key: ", list(localDict.keys())[0])
 
 
 #----------------------------------------------------------------
@@ -804,6 +732,52 @@ def on_setID_rx(data):
     dataStr = data.decode('utf-8')
     localDict = ujson.loads(dataStr)
     #--- REMOVE BEFORE FLIGHT - Do something with the data.
+
+
+#----------------------------------------------
+#--- on_controllerName_rx
+#--- This is the callback function that will be called
+#--- when a controllerName command is received from the 
+#--- phone app (central controller). It will extract 
+#--- the name from the received data and save
+#--- the name and write the config file.
+#----------------------------------------------
+def on_controllerName_rx(data):
+    print(f"Received controller name command: {data}")
+    controllerDict = {}
+    dataStr = data.decode('utf-8')  # Decode bytes to string
+    controllerDict = ujson.loads(dataStr)  # Parse JSON string to dictionary
+#    print("Controller name dict: ", controllerDict)
+
+    #--- Should only be one but loop through the dict just in case. 
+    #--- ControllerName is the key and the name is the value.
+    for key, controllerName in controllerDict.items():
+#        print(f"{key}: {controllerName}")
+        cfgObj.set_controller_name(controllerDict['ControllerName'])
+
+    #--- Refresh the long string so that a second connecting app will get
+    #--- the updated config with the new  names, scene names and  values.
+    refresh_config_bytes()
+    
+
+#----------------------------------------------------------------
+#--- load_default_scene
+#--- When the controller starts up, get the default scene number 
+#--- from the config data. If the default is 'None', no action is
+#--- needed.
+#---
+#----------------------------------------------------------------
+def load_default_scene():
+
+    #--- Try to read the ID from the config.
+    idStr = cfgObj.read_scene_default()
+    
+    if idStr == 'None':
+        pass
+    elif idStr in ['1', '2', '3', '4', '5', '6', '7', '8']:
+        load_scene(idStr)
+    else:
+        print("Invalid default scene number saved in file: ", idStr)
 
 
 #----------------------------------------------------------------
@@ -858,32 +832,6 @@ def generate_id():
 
 
 
-#----------------------------------------------
-#--- on_controllerName_rx
-#--- This is the callback function that will be called
-#--- when a controllerName command is received from the 
-#--- phone app (central controller). It will extract 
-#--- the name from the received data and save
-#--- the name and write the config file.
-#----------------------------------------------
-def on_controllerName_rx(data):
-    print(f"Received controller name command: {data}")
-    controllerDict = {}
-    dataStr = data.decode('utf-8')  # Decode bytes to string
-    controllerDict = ujson.loads(dataStr)  # Parse JSON string to dictionary
-    print("Controller name dict: ", controllerDict)
-
-    #--- Should only be one but loop through the dict just in case. 
-    #--- ControllerName is the key and the name is the value.
-    for key, controllerName in controllerDict.items():
-#        print(f"{key}: {controllerName}")
-        cfgObj.set_controller_name(controllerDict['ControllerName'])
-
-    #--- Refresh the long string so that a second connecting app will get
-    #--- the updated config with the new  names, scene names and  values.
-    refresh_config_bytes()
-    
-
 
 #----------------------------------------------------------
 #--- main
@@ -912,28 +860,28 @@ def main():
         #--- Generate a random integer of 1..9999 as zero-padded 4-char string
         generate_id()
 
-        #--- Read the config data from the file if it exists.
-        #--- If it doesn't, get the default data. Then write the config
+        #--- Get the unique_id_hex (MAC) from a file if saved, or
+        #--- read it from the pico and write it to the file.
+        generate_id()
+
+        #--- Check for a default scene and load if necessary.
+        load_default_scene()
+        
+        #--- load_default_scene may, or may not have updated the led
+        #--- states and selected scene.
+        #--- Get the config config data from the ConfigObj which reads it
+        #--- file if it exists, or generates default data. Then write the config
         #--- string to the read characteristic so the app can get it
         #--- after appending a '\n' to the indicate the end of the string.
-        cfgStr = cfgObj.to_json()
-#        cfgStr = ujson.dumps(cfgDict)
-        cfgBytes = cfgStr.encode('utf-8')
-        cfgBytes += b'\n'
-        ledPeripheral.set_long_string_data(cfgBytes)
-#        numBytes = len(cfgBytes)
-#        ledPeripheral.set_local_config(numBytes)
+        refresh_config_bytes()
 
         while True:
             if ledPeripheral.is_connected():    # Check if a BLE connection is established
                 #--- Make sure callbacks are set.
-                if ledPeripheral._setLED_callback is None:
+                if ledPeripheral._ledOps_callback is None:
                     print("Connection Ready")
-                    ledPeripheral.set_setLED_callback(on_setLED_rx)   # Set the callback function for data reception
-                    ledPeripheral.set_allOff_callback(on_allOff_rx)
-                    ledPeripheral.set_setBright_callback(on_setBright_rx)
-                    ledPeripheral.set_sceneSave_callback(on_sceneSave_rx)
-                    ledPeripheral.set_sceneSelect_callback(on_sceneSelect_rx)
+                    ledPeripheral.set_ledOps_callback(on_ledOps_rx)   # Set the callback function for data reception
+                    ledPeripheral.set_sceneOps_callback(on_sceneOps_rx)
                     ledPeripheral.set_setCtrlType_callback(on_setCtrlType_rx)
                     ledPeripheral.set_controllerName_callback(on_controllerName_rx)
                                   
